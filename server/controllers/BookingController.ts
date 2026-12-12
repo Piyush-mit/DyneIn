@@ -94,7 +94,7 @@ export const getMyBookings = async (req: AuthRequest, res: Response) => {
     } catch (error: any) {
         console.error(error.message)
         return res.status(400).json({
-            message: "Failed to create booking"
+            message: "Failed to get bookings"
         })
     }
 }
@@ -130,7 +130,7 @@ export const cancelBooking = async (req: AuthRequest, res: Response) => {
     } catch (error: any) {
         console.error(error.message)
         return res.status(400).json({
-            message: "Failed to create booking"
+            message: "Failed to get Bookings"
         })
     }
 }
