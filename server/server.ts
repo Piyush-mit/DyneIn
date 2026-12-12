@@ -2,13 +2,15 @@ import "dotenv/config";
 import express, { type NextFunction, type Request, type Response } from 'express';
 import cors from "cors";
 import connectDB from "./config/db.ts";
-import authRouter from "./routes/authRoute.ts";
+import authRouter from "./routes/AuthRoutes.ts";
 import restaurantRouter from "./routes/RestaurantRoutes.ts";
-import bookingRouter from "./routes/BookingRoute.ts";
+import bookingRouter from "./routes/BookingRoutes.ts";
 import ownerRouter from "./routes/OwnerRoutes.ts";
+import adminRouter from "./routes/AdminRoutes.ts";
 
 const app = express();
 await connectDB();
+
 // Middleware
 app.use(cors())
 app.use(express.json());
@@ -24,6 +26,7 @@ app.use("/api/auth", authRouter)
 app.use("/api/restaurants", restaurantRouter)
 app.use("/api/bookings", bookingRouter)
 app.use("/api/owner", ownerRouter)
+app.use("/api/admin", adminRouter)
 
 // Global error handler
 app.use((err: Error, req: Request, res: Response, next: NextFunction) => {

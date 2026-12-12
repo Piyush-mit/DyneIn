@@ -29,7 +29,6 @@ const UserSchema = new Schema<IUser>({
     },
     phone: {
         type: String,
-        unqiue: true,
         trim: true,
         minlength: 6
     },
