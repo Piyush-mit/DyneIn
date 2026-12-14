@@ -10,6 +10,8 @@ import { ShieldCheckIcon, CheckCircleIcon, BarChart3Icon } from "lucide-react";
 import AdminApprovals from "../../components/admin/AdminApprovals.tsx";
 import AdminStats from "../../components/admin/AdminStats.tsx";
 import { dummyAdminStats, dummyRestaurant } from "../../assets/assets.ts";
+import api from "../../lib/api.ts";
+import toast from "react-hot-toast";
 
 export default function AdminDashboard() {
     const { logout } = useAppContext();
@@ -20,14 +22,38 @@ export default function AdminDashboard() {
     const [btnLoading, setBtnLoading] = useState<string | null>(null);
 
     const fetchAdminData = async () => {
-        setRestaurants(dummyRestaurant);
-        setStats(dummyAdminStats);
-        setLoading(false);
+        try {
+            setLoading(true);
+            const restaurantResponse = await api.get("/admin/restaurants")
+            setRestaurants(restaurantResponse.data);
+
+            const statsResponse = await api.get("/admin/stats")
+            setStats(statsResponse.data);
+
+        } catch (error: any) {
+            toast.error(error?.response?.data?.message || error?.message);
+        } finally {
+            setLoading(false);
+        }
     };
 
     const handleApproveStatus = async (restaurantId: string, status: "approved" | "rejected") => {
-        console.log(restaurantId, status);
-        setBtnLoading(null);
+        try {
+            setBtnLoading(restaurantId);
+            await api.put(`/admin/restaurants/${restaurantId}/approve` , {status})
+            toast.success(`Restaurant has been marked as ${status.toUpperCase()}`)
+
+            const restaurantResponse = await api.get("/admin/restaurants")
+            setRestaurants(restaurantResponse.data);
+
+            const statsResponse = await api.get("/admin/stats")
+            setStats(statsResponse.data);
+
+        } catch (error: any) {
+            toast.error(error?.response?.data?.message || "Failed to approve");
+        } finally {
+            setBtnLoading(null);
+        }
     };
 
     useEffect(() => {
@@ -71,18 +97,16 @@ export default function AdminDashboard() {
                         <nav className="flex flex-col gap-1.5">
                             <button
                                 onClick={() => setActiveTab("approvals")}
-                                className={`w-full flex items-center gap-3 px-4 py-3 text-xs font-medium tracking-wider uppercase text-left rounded-sm cursor-pointer transition-colors ${
-                                    activeTab === "approvals" ? "bg-primary text-white" : "text-black/55 hover:bg-surface"
-                                }`}
+                                className={`w-full flex items-center gap-3 px-4 py-3 text-xs font-medium tracking-wider uppercase text-left rounded-sm cursor-pointer transition-colors ${activeTab === "approvals" ? "bg-primary text-white" : "text-black/55 hover:bg-surface"
+                                    }`}
                             >
                                 <CheckCircleIcon size={14} />
                                 Approvals ({pendingRestaurants.length} Pending)
                             </button>
                             <button
                                 onClick={() => setActiveTab("stats")}
-                                className={`w-full flex items-center gap-3 px-4 py-3 text-xs font-medium tracking-wider uppercase text-left rounded-sm cursor-pointer transition-colors ${
-                                    activeTab === "stats" ? "bg-primary text-white" : "text-black/55 hover:bg-surface"
-                                }`}
+                                className={`w-full flex items-center gap-3 px-4 py-3 text-xs font-medium tracking-wider uppercase text-left rounded-sm cursor-pointer transition-colors ${activeTab === "stats" ? "bg-primary text-white" : "text-black/55 hover:bg-surface"
+                                    }`}
                             >
                                 <BarChart3Icon size={14} />
                                 Analytics & Stats

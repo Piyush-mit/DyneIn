@@ -1,7 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /* eslint-disable react-refresh/only-export-components */
 import React, { createContext, useContext, useState, useEffect } from "react";
-import { dummyUser } from "../assets/assets.js";
+import api from "../lib/api.js";
+import toast from "react-hot-toast";
 
 interface UserType {
     _id: string;
@@ -35,22 +36,44 @@ export const AppContextProvider = ({ children }: Props) => {
     const [loading, setLoading] = useState<boolean>(true);
     const [isAuthModalOpen, setAuthModalOpen] = useState<boolean>(false);
 
-    const login = async (email: string, password: string): Promise<boolean> => {
-        console.log(email, password);
-        setToken(dummyUser.token);
-        setUser(dummyUser as any);
-        setToken(dummyUser.token);
-        localStorage.setItem("token", dummyUser.token);
-        return true;
+    const login = async (email: string, password: string) => {
+        try {
+            setLoading(true) ;
+            const res = await api.post("/auth/login" , {email , password})
+
+            const {token: userToken , ...userData} = res.data
+            localStorage.setItem("token",userToken)
+            setToken(userToken)
+            setUser(userData)
+            toast.success(`Welcome back, ${userData.name}`)
+            return true 
+        } catch (error:any) {
+            toast.error(error?.response?.data?.message || error?.message)
+            return false ;
+        } finally{
+            setLoading(false)
+        }
     };
 
-    const register = async (name: string, email: string, password: string, phone?: string, role?: string): Promise<boolean> => {
-        console.log(name, email, password, phone, role);
-        setToken(dummyUser.token);
-        setUser(dummyUser as any);
-        setToken(dummyUser.token);
-        localStorage.setItem("token", dummyUser.token);
-        return true;
+    const register = async (name: string, email: string, password: string, phone?: string, role?: string) => {
+        try {
+            setLoading(true)
+            const res = await api.post("/auth/register" , {name ,email , password , phone , role})
+
+            const {token:userToken , ...userData} = res.data
+
+            localStorage.setItem("token" , userToken)
+            setToken(userToken)
+            setUser(userData)
+
+            toast.success(`Welcome to DyneIn`)
+            return true 
+        } catch (error:any) {
+            toast.error(error?.response?.data?.message || error?.message)
+            return false ;
+        } finally {
+            setLoading(false)
+        }
     };
 
     const logout = () => {
@@ -63,7 +86,13 @@ export const AppContextProvider = ({ children }: Props) => {
     useEffect(() => {
         const loadUser = async () => {
             if (token) {
-                setUser(dummyUser as any);
+                try {
+                    const res = await api.get("/auth/me")
+                    setUser(res.data)
+                } catch (error) {
+                    toast.error("Failed to load user")
+                    logout()
+                }
             }
             setLoading(false);
         };
