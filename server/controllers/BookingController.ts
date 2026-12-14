@@ -9,7 +9,7 @@ import { Booking } from "../models/Bookings.ts";
 export const createBooking = async (req: AuthRequest, res: Response) => {
     try {
         const { restaurantId, date, time, guests, occasion, specialRequests } = req.body;
-
+        
         if (!restaurantId || !date || !time || !guests) {
             return res.status(400).json({
                 message: "Please provide required details"
@@ -53,7 +53,6 @@ export const createBooking = async (req: AuthRequest, res: Response) => {
                 message: `Unable to reserve seats. Only ${availableSeats} seats are available for this time slot.`
             })
         }
-
         const booking = await Booking.create({
             user: req.user?._id,
             restaurant: restaurantId,
@@ -66,7 +65,6 @@ export const createBooking = async (req: AuthRequest, res: Response) => {
         })
 
         // populate restaurant info before returning
-
         const populatedBooking = await booking.populate("restaurant", "name location image address")
 
         return res.status(201).json({

@@ -4,7 +4,7 @@ import { getFeaturedRestaurants, getRestaurantAvailability, getRestaurantBySlug,
 const restaurantRouter = Router()
 
 restaurantRouter.get('/', getRestaurants)
-restaurantRouter.get('featured', getFeaturedRestaurants)
+restaurantRouter.get('/featured', getFeaturedRestaurants)
 restaurantRouter.get('/:slug', getRestaurantBySlug)
 restaurantRouter.get('/:id/availability', getRestaurantAvailability)
 

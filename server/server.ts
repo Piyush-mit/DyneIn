@@ -10,12 +10,12 @@ import adminRouter from "./routes/AdminRoutes.ts";
 
 const app = express();
 await connectDB();
-
 // Middleware
 app.use(cors())
 app.use(express.json());
 
 const port = process.env.PORT || 5000;
+
 
 app.get('/', (req: Request, res: Response) => {
     res.send('Server is Live!');

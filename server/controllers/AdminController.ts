@@ -23,7 +23,8 @@ export const getAllRestaurants = async (req: AuthRequest, res: Response) => {
 // PUT /api/admin/restaurants/:id/approve
 export const approveRestaurant = async (req: AuthRequest, res: Response) => {
     try {
-        const status = req.body;
+        const {status} = req.body;
+        console.log(status)
         if (!status || !["approved", "rejected", "pending"].includes(status)) {
             return res.status(400).json({
                 message: "Invalid approval status"

@@ -1,23 +1,109 @@
 import type { Response } from "express";
 import type { AuthRequest } from "../middlewares/auth.ts";
 import { Restaurant } from "../models/Restaurant.ts";
-import { v2 as cloudinary } from "cloudinary"
+import { v2 as cloudinary } from "cloudinary";
 import { Booking } from "../models/Bookings.ts";
 
-// Helper function to upload buffer to cloudinary
-const uploadToCludinary = (fileBuffer: Buffer): Promise<{ secure_url: string }> => {
-    return new Promise((resolve, reject) => {
-        const stream = cloudinary.uploader.upload_stream({
-            folder: "DyneIn"
-        }, (error, result) => {
-            if (error) return reject(error)
-            if (!result) return reject(new Error("Upload failed"))
-            resolve({ secure_url: result.secure_url })
-        })
-        stream.end(fileBuffer)
-    })
-}
+const uploadToCloudinary = (fileBuffer: Buffer): Promise<{ secure_url: string }> => {
+  return new Promise((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream(
+      { folder: "DyneIn", resource_type: "image" },
+      (error, result) => {
+        if (error) return reject(error);
+        if (!result) return reject(new Error("Upload failed"));
+        resolve({ secure_url: result.secure_url });
+      }
+    );
+    stream.on("error", reject);
+    stream.end(fileBuffer);
+  });
+};
 
+export const createOwnerRestaurant = async (req: AuthRequest, res: Response) => {
+  try {
+    if (!req.user?._id) {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+
+    const existing = await Restaurant.findOne({ owner: req.user._id });
+    if (existing) {
+      return res.status(400).json({ message: "Already have a restaurant" });
+    }
+
+    const {
+      name,
+      description,
+      cuisine,
+      priceRange,
+      location,
+      address,
+      chef,
+      tags,
+      availableSlots,
+      totalSeats,
+    } = req.body;
+
+    if (!name || !description || !cuisine || !priceRange || !location || !address || !chef) {
+      return res.status(400).json({ message: "Please provide all required details" });
+    }
+
+    const slug = name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/(^-|-$)+/g, "");
+
+    const slugExist = await Restaurant.findOne({ slug });
+    if (slugExist) {
+      return res.status(400).json({ message: "A restaurant with this name already exists" });
+    }
+    
+    let imageUrl = "";
+    if (req.file) {
+      const result = await uploadToCloudinary(req.file.buffer);
+      imageUrl = result.secure_url;
+    }
+
+    const parsedTags = typeof tags === "string"
+  ? tags.split(",").map((t) => t.trim()).filter(Boolean)
+  : Array.isArray(tags) ? tags : [];
+
+    const rawSlots = typeof availableSlots === "string"
+    ? availableSlots.split(",").map((s) => s.trim()).filter(Boolean)
+    : Array.isArray(availableSlots) ? availableSlots : [];
+
+    const parsedSlots = rawSlots.length > 0
+    ? rawSlots
+    : ["17:00", "18:00", "19:00", "20:00", "21:00"];
+
+    const seats = Number(totalSeats);
+    const finalSeats = totalSeats && !Number.isNaN(seats) ? seats : 20;
+
+    const restaurant = await Restaurant.create({
+      name: name.trim(),
+      slug,
+      description: description.trim(),
+      cuisine: cuisine.trim(),
+      priceRange,
+      location: location.trim(),
+      address: address.trim(),
+      chef: chef.trim(),
+      image: imageUrl,
+      tags: parsedTags,
+      availableSlots: parsedSlots,
+      totalSeats: finalSeats,
+      owner: req.user._id,
+      status: "pending",
+    });
+
+    return res.status(201).json(restaurant);
+  } catch (error: any) {
+    console.error("createOwnerRestaurant error:", error);
+    const statusCode = error?.name === "ValidationError" ? 400 : 500;
+    return res.status(statusCode).json({
+      message: error?.message || "Failed to create owner's restaurant",
+    });
+  }
+};
 
 // GET owner's restaurants
 // GET /api/owner/restaurant
@@ -41,75 +127,6 @@ export const getOwnerRestaurant = async (req: AuthRequest, res: Response) => {
     }
 }
 
-// Create owner's restaurants
-// POST /api/owner/restaurant
-export const createOwnerRestaurant = async (req: AuthRequest, res: Response) => {
-    try {
-        const existing = await Restaurant.findOne({
-            owner: req.user?._id
-        })
-        if (existing) {
-            return res.status(400).json({
-                message: "Already have a restaurant"
-            })
-        }
-        const { name, description, cuisine, priceRange, location, address, chef, tags, availableSlots, totalSeats } = req.body;
-
-        if (!name || !description || !cuisine || !priceRange || !location || !address || !chef) {
-            return res.status(400).json({
-                message: "Please provide all required details"
-            })
-        }
-
-        const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)+/g, "")
-
-        const slugExist = await Restaurant.findOne({ slug })
-
-        if (slugExist) {
-            return res.status(400).json({
-                message: "A restaurant with this name already exists"
-            })
-        }
-
-        // handle image upload
-        let imageUrl = "";
-        if (req.file) {
-            // handle image upload
-            const result = await uploadToCludinary(req.file.buffer)
-
-            imageUrl = result.secure_url
-        }
-
-        // setup parsed tags and slots
-        const parsedTags = (typeof tags == "string" ? tags.split(",").map((t) => t.trim()) : tags) || [];
-
-        const parsedSlots = (typeof availableSlots == "string" ? availableSlots.split(",").map((s) => s.trim()) : availableSlots) || ["17:00", "18:00", "19:00", "20:00", "21:00"]
-
-        const restaurant = await Restaurant.create({
-            name,
-            slug,
-            description,
-            cuisine,
-            priceRange,
-            location,
-            address,
-            chef,
-            image: imageUrl,
-            tags: parsedTags,
-            availableSlots: parsedSlots,
-            totalSeats: totalSeats ? Number(totalSeats) : 20,
-            owner: req.user?._id,
-            status: "pending"
-        })
-
-        return res.status(201).json(restaurant)
-    } catch (error: any) {
-        console.error(error.message)
-        return res.status(400).json({
-            message: "Failed to create owner's restaurant"
-        })
-    }
-}
 
 // Update owner's restaurants
 // PUT /api/owner/restaurant
@@ -142,7 +159,7 @@ export const updateOwnerRestaurant = async (req: AuthRequest, res: Response) => 
         let imageUrl = "";
         if (req.file) {
             // handle image upload
-            const result = await uploadToCludinary(req.file.buffer)
+            const result = await uploadToCloudinary(req.file.buffer)
             restaurant.image = result.secure_url
         }
 
@@ -185,7 +202,7 @@ export const getOwnerBookings = async (req: AuthRequest, res: Response) => {
 // PUT /api/owner/bookings/:id/status
 export const updateBookingStatus = async (req: AuthRequest, res: Response) => {
     try {
-        const status = req.body;
+        const {status} = req.body;
         if (!status || !["confirmed", "cancelled", "completed"].includes(status)) {
             return res.status(400).json({
                 message: "Invalid status"

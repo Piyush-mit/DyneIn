@@ -53,12 +53,12 @@ const BookingSchema = new Schema<IBooking>({
     },
     bookingId: {
         type: String,
-        required: true
+        unqiue: true,
     }
 }, { timestamps: true })
 
-BookingSchema.pre("save" , function(){
-    if(!this.bookingId){
+BookingSchema.pre("save", function () {
+    if (!this.bookingId) {
         this.bookingId = `GR-${crypto.randomBytes(4).toString("hex").toUpperCase()}`
     }
 })
